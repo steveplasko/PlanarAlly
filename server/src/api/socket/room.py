@@ -1,6 +1,6 @@
 import uuid
 
-from ... import auth
+from ... import auth, lb_readonly
 from ...api.socket.constants import GAME_NS
 from ...app import app, sio
 from ...db.models.player_room import PlayerRoom
@@ -105,9 +105,8 @@ async def set_locked_game_state(sid: str, is_locked: bool):
 
     pr.room.is_locked = is_locked
     pr.room.save()
-    for psid in game_state.get_sids(room=pr.room):
-        if game_state.get(psid).role != Role.DM:
-            await sio.disconnect(psid, namespace=GAME_NS)
+    # Steve's fork: a locked (hibernated) room keeps players connected, read-only.
+    lb_readonly.set_hibernated(pr.room.id, is_locked)
 
 
 @sio.on("Room.Features.Chat.Set", namespace=GAME_NS)

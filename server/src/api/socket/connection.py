@@ -3,7 +3,7 @@ from urllib.parse import unquote
 
 from aiohttp import web
 
-from ... import stats
+from ... import lb_readonly, stats
 from ...api.socket.constants import GAME_NS
 from ...app import sio
 from ...auth import get_authorized_user
@@ -34,10 +34,11 @@ async def connect(sid, environ):
     except IndexError:
         return False
     else:
+        lb_readonly.set_hibernated(room.id, room.is_locked)
         for pr in room.players:
             if pr.player == user:
                 if pr.role != Role.DM and room.is_locked:
-                    return False
+                    logger.info(f"User {user.name} joins hibernated room {room.name} read-only")
                 break
         else:
             return False
