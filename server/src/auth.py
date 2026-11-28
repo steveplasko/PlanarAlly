@@ -34,6 +34,24 @@ class AuthPolicy(AbstractAuthorizationPolicy):
         return False
 
 
+def _lb_read_only_blocks(app, sid, fn) -> bool:
+    """Steve's fork: players in a hibernated (locked) room are read-only."""
+    from . import lb_readonly
+    from .db.models.room import Room
+    from .models.role import Role
+
+    game = app["state"]["game"]
+    if not game.has_sid(sid):
+        return False
+    pr = game.get(sid)
+    room_id = pr.room.id
+    hibernated = lb_readonly.is_hibernated(room_id, lambda: Room.get_by_id(room_id).is_locked)
+    if lb_readonly.blocks(pr.role == Role.DM, hibernated, lb_readonly.handler_key(fn)):
+        logger.info(f"Read-only: blocked {fn.__name__} from {pr.player.name} in hibernated room")
+        return True
+    return False
+
+
 def login_required(app, sio, state: Literal["game", "asset", "dashboard"]):
     """
     Decorator that restrict access only for authorized users in a websocket context.
@@ -45,6 +63,8 @@ def login_required(app, sio, state: Literal["game", "asset", "dashboard"]):
             sid = args[0]
             if not app["state"]["asset"].has_sid(sid) and not app["state"][state].has_sid(sid):
                 await sio.emit("redirect", "/")
+                return
+            if state == "game" and _lb_read_only_blocks(app, sid, fn):
                 return
             return await fn(*args, **kwargs)
 
