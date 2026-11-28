@@ -5,7 +5,7 @@ import aiohttp
 from aiohttp import web
 
 from .api import http
-from .api.http import auth, mods, notifications, rooms, server, users, version
+from .api.http import auth, lb_ticket, mods, notifications, rooms, server, users, version
 from .app import app as main_app
 from .config import cfg
 from .storage import get_storage
@@ -73,6 +73,8 @@ main_app.router.add_get(f"{subpath}/api/rooms/{{creator}}/export", rooms.export_
 main_app.router.add_post(f"{subpath}/api/rooms/import/{{name}}", rooms.import_info)
 main_app.router.add_post(f"{subpath}/api/rooms/import/{{name}}/{{chunk}}", rooms.import_chunk)
 main_app.router.add_post(f"{subpath}/api/invite", http.claim_invite)
+main_app.router.add_post(f"{subpath}/api/lb/ticket", lb_ticket.issue_ticket)
+main_app.router.add_get(f"{subpath}/api/lb/redeem", lb_ticket.redeem_ticket)
 main_app.router.add_get(f"{subpath}/api/version", version.get_version)
 main_app.router.add_get(f"{subpath}/api/changelog", version.get_changelog)
 main_app.router.add_get(f"{subpath}/api/notifications", notifications.collect)
